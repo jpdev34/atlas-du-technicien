@@ -2,7 +2,7 @@
    Données pédagogiques : data/contenu.json et data/parcours.json. Données de l'utilisateur : localStorage, jamais envoyées. */
 (function () {
   'use strict';
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var SITE = { url: 'https://jpdev34.github.io/atlas-du-technicien/', nom: 'Atlas du technicien', editeur: 'JPdev34', contact: 'jptdev34@gmail.com', dons: 'https://ko-fi.com/jpdev34',
     autres: [{ nom: 'Anglais pratique', url: 'https://jpdev34.github.io/anglais-pratique/', texte: "L'anglais du quotidien et de l'informatique." }, { nom: 'Analyse comportementale', url: 'https://jpdev34.github.io/analyse-comportementale/', texte: 'Biais, observation, entretien éthique.' }] };
   var STORE_KEY = 'atlas-donnees', THEME_KEY = 'atlas-theme', NAV_KEY = 'atlas-nav';
@@ -35,7 +35,7 @@
 
   /* ---------- Données de l'utilisateur ---------- */
   var mem = null, storeOk = true;
-  function blank() { return { app: 'atlas-du-technicien', schema: 1, fiches: {}, notes: {}, favoris: {}, exos: {}, cartes: {}, quiz: {}, parcours: {}, prompts: {}, essais: {}, creeLe: new Date().toISOString() }; }
+  function blank() { return { app: 'atlas-du-technicien', schema: 1, fiches: {}, notes: {}, favoris: {}, exos: {}, cartes: {}, quiz: {}, parcours: {}, prompts: {}, essais: {}, tp: {}, creeLe: new Date().toISOString() }; }
   function ensure(o) { var b = blank(); Object.keys(b).forEach(function (k) { if (o[k] == null || (typeof b[k] === 'object' && typeof o[k] !== 'object')) o[k] = b[k]; }); return o; }
   function U() {
     if (mem) return mem;
@@ -196,7 +196,8 @@
       '<button class="btn ' + (st === 'revoir' ? 'warn' : 'ghost') + '" data-act="state" data-k="' + k + '" data-v="revoir" aria-pressed="' + (st === 'revoir') + '">↻ À revoir</button>' +
       '<button class="btn ghost" data-act="fav" data-k="f:' + k + '" aria-pressed="' + fav + '">' + (fav ? '★ Favori' : '☆ Favori') + '</button></div></header>';
     if (f.image) h += '<p class="image">' + esc(f.image) + '</p>';
-    h += '<section class="panel">' + field('C\'est quoi ?', '<p>' + esc(f.definition) + '</p>') + field('À quoi ça sert ?', '<p>' + esc(f.utilite) + '</p>') + '</section>';
+    if (f.tp) h += tpBody(f, k);
+    else h += '<section class="panel">' + field('C\'est quoi ?', '<p>' + esc(f.definition) + '</p>') + field('À quoi ça sert ?', '<p>' + esc(f.utilite) + '</p>') + '</section>';
     if (f.mots && f.mots.length) h += '<section class="panel">' + field('Les mots à connaître', ul(f.mots, true)) + '</section>';
     if (f.regles && f.regles.length) h += '<section class="panel">' + field('Les règles', ul(f.regles)) + '</section>';
     if (f.exempleCode) h += '<section class="panel">' + field('Exemple', codeBox(f.exempleCode) + (f.exempleEtapes && f.exempleEtapes.length ? '<h3 style="margin-top:12px" class="small muted">Explication, ligne par ligne</h3><ol class="steps">' + f.exempleEtapes.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ol>' : '')) + '</section>';
@@ -211,6 +212,20 @@
     h += '<nav class="actions no-print" style="justify-content:space-between">' + (i > 0 ? '<a class="btn ghost" href="#fiche/' + p.id + '/' + list[i - 1].id + '">← ' + esc(cut(list[i - 1].titre, 34)) + '</a>' : '<span></span>') + (i < list.length - 1 ? '<a class="btn ghost" href="#fiche/' + p.id + '/' + list[i + 1].id + '">' + esc(cut(list[i + 1].titre, 34)) + ' →</a>' : '') + '</nav>';
     return h;
   };
+  function tpBody(f, k) {
+    var done = (U().tp || {})[k] || {}, n = (f.etapes || []).filter(function (e, i) { return done[i]; }).length, tot = (f.etapes || []).length;
+    var h = '<section class="panel">' + field('Objectif', '<p>' + esc(f.definition) + '</p>') + field('Ce que tu vas apprendre', '<p>' + esc(f.utilite) + '</p>') +
+      '<div class="actions" style="gap:6px"><span class="pill">⏱ ' + esc(f.duree || '') + '</span><span class="pill" id="tp-prog">' + n + ' / ' + tot + ' étapes faites</span></div></section>';
+    if (f.materiel && f.materiel.length) h += '<section class="panel">' + field('Ce qu\'il te faut', ul(f.materiel)) + '</section>';
+    h += '<section class="stack"><h2>Les étapes</h2>' + (f.etapes || []).map(function (e, i) {
+      return '<article class="panel tp-step' + (done[i] ? ' done' : '') + '"><div class="tp-num">' + (i + 1) + '</div><div class="tp-body"><h3>' + esc(e.titre) + '</h3><p>' + esc(e.texte) + '</p>' + (e.code ? codeBox(e.code) : '') +
+        (e.verif ? '<p class="small"><b>Vérifie :</b> ' + esc(e.verif) + '</p>' : '') +
+        '<label class="tp-check no-print"><input type="checkbox" data-tp="' + k + '" data-i="' + i + '"' + (done[i] ? ' checked' : '') + '> Étape faite</label></div></article>';
+    }).join('') + '</section>';
+    if (f.resultat) h += '<section class="panel ok">' + field('Résultat attendu', '<p>' + esc(f.resultat) + '</p>') + '</section>';
+    if (f.plusLoin && f.plusLoin.length) h += '<section class="panel">' + field('Pour aller plus loin', ul(f.plusLoin)) + '</section>';
+    return h;
+  }
   function field(t, inner) { return '<div class="field"><h3>' + t + '</h3>' + inner + '</div>'; }
   function ul(a, bold) { return '<ul>' + a.map(function (x) { if (bold && x.indexOf(' : ') > 0) { var i = x.indexOf(' : '); return '<li><b>' + esc(x.slice(0, i)) + '</b> : ' + esc(x.slice(i + 3)) + '</li>'; } return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }
   function codeBox(code) { return '<div class="code-box"><pre class="code">' + esc(code) + '</pre><button class="btn ghost small copy no-print" data-act="copy" data-text="' + esc(code) + '">Copier</button></div>'; }
@@ -473,7 +488,7 @@
   };
   function resCard(x) {
     var k = 'r:' + x.id, fav = isFav(k);
-    return '<article class="panel" style="gap:6px"><h3>' + esc(x.nom) + '</h3><div class="actions" style="gap:6px"><span class="pill">' + esc(x.type || 'Site') + '</span><span class="pill ' + (/^Gratuit$/i.test(x.cout) ? 'ok' : '') + '">' + esc(x.cout || '') + '</span>' + (x.langue ? '<span class="pill">' + esc(x.langue) + '</span>' : '') + '</div><p class="small">' + esc(x.utilite || '') + '</p>' +
+    return '<article class="panel" style="gap:6px"><h3>' + esc(x.nom) + '</h3><div class="actions" style="gap:6px"><span class="pill">' + esc(x.type || 'Site') + '</span><span class="pill ' + (/^Gratuit$/i.test(x.cout) ? 'ok' : '') + '">' + esc(x.cout || '') + '</span>' + (x.langue ? '<span class="pill">' + esc(x.langue) + '</span>' : '') + (x.verifie ? '<span class="pill ok" title="Lien vérifié le 30/11/2026">✓ Lien vérifié</span>' : '<span class="pill warn" title="Le site n\'a pas pu être contrôlé automatiquement">Lien à vérifier</span>') + '</div><p class="small">' + esc(x.utilite || '') + '</p>' +
       '<div class="actions">' + (x.url ? '<a class="btn small" href="' + esc(x.url) + '" target="_blank" rel="noopener">Ouvrir ↗</a>' : '') + '<button class="btn small ghost" data-act="fav" data-k="' + esc(k) + '" aria-pressed="' + fav + '">' + (fav ? '★' : '☆') + ' Favori</button></div></article>';
   }
 
@@ -601,9 +616,9 @@
     } catch (e) { modal('<h2>Copie ta sauvegarde</h2><p class="small">Le téléchargement est bloqué ici. Copie ce texte et colle-le dans un fichier ' + esc(name) + '.</p><textarea class="mono" rows="10">' + esc(data) + '</textarea><div class="actions"><button class="btn" data-close>Fermer</button></div>'); }
   }
   function analyseImport(obj) {
-    var res = { ok: false, fiches: {}, notes: {}, favoris: {}, exos: {}, cartes: {}, quiz: {}, parcours: {}, prompts: {}, essais: {}, src: '' };
+    var res = { ok: false, fiches: {}, notes: {}, favoris: {}, exos: {}, cartes: {}, quiz: {}, parcours: {}, prompts: {}, essais: {}, tp: {}, src: '' };
     if (obj && obj.app === 'atlas-du-technicien') {
-      ['fiches', 'notes', 'favoris', 'exos', 'cartes', 'quiz', 'parcours', 'prompts', 'essais'].forEach(function (k) { if (obj[k] && typeof obj[k] === 'object') res[k] = obj[k]; });
+      ['fiches', 'notes', 'favoris', 'exos', 'cartes', 'quiz', 'parcours', 'prompts', 'essais', 'tp'].forEach(function (k) { if (obj[k] && typeof obj[k] === 'object') res[k] = obj[k]; });
       res.ok = true; res.src = 'Atlas du technicien'; return res;
     }
     var key = obj && (obj.codex || (obj.data && obj.data.codex)), pid = OLD_KEYS[key];
@@ -634,7 +649,7 @@
       out.innerHTML = '<div class="panel tint" style="margin-top:8px"><b>Aperçu : sauvegarde ' + esc(a.src) + '</b><ul class="small"><li>' + count(a.fiches) + ' fiche(s) suivie(s), dont ' + newF + ' nouvelle(s)' + (conf ? ' et ' + conf + ' différente(s) de ce que tu as déjà (ta version actuelle est gardée)' : '') + '</li><li>' + count(a.exos) + ' exercice(s) réussi(s)</li><li>' + count(a.favoris) + ' favori(s)</li><li>' + count(a.prompts) + ' prompt(s) personnel(s)</li><li>' + count(a.notes) + ' note(s), ' + count(a.parcours) + ' étape(s) de parcours, ' + count(a.cartes) + ' carte(s)</li></ul><div class="actions"><button class="btn" id="imp-go">Importer et fusionner</button><button class="btn ghost" id="imp-no">Annuler</button></div></div>';
       document.getElementById('imp-no').onclick = function () { out.innerHTML = ''; };
       document.getElementById('imp-go').onclick = function () {
-        ['fiches', 'favoris', 'exos', 'cartes', 'parcours', 'prompts', 'essais'].forEach(function (k) { Object.keys(a[k]).forEach(function (x) { if (u[k][x] == null) u[k][x] = a[k][x]; }); });
+        ['fiches', 'favoris', 'exos', 'cartes', 'parcours', 'prompts', 'essais', 'tp'].forEach(function (k) { u[k] = u[k] || {}; Object.keys(a[k]).forEach(function (x) { if (u[k][x] == null) u[k][x] = a[k][x]; }); });
         Object.keys(a.notes).forEach(function (x) { if (!u.notes[x]) u.notes[x] = a.notes[x]; else if (u.notes[x] !== a.notes[x] && a.notes[x]) u.notes[x] = u.notes[x] + '\n\n— Note importée —\n' + a.notes[x]; });
         Object.keys(a.quiz).forEach(function (x) { var q = a.quiz[x], m = u.quiz[x]; u.quiz[x] = m ? { best: Math.max(m.best || 0, q.best || 0), n: (m.n || 0) + (q.n || 0), last: m.last } : q; });
         save(); toast('Import terminé.'); render();
@@ -737,7 +752,9 @@
       case 'upd': checkUpdate(); return;
     }
   });
-  document.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('input[type=radio][data-act="exo-pick"]')) ui(t.getAttribute('data-k')).val = t.value; });
+  document.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('input[type=radio][data-act="exo-pick"]')) ui(t.getAttribute('data-k')).val = t.value;
+    if (t.matches('input[data-tp]')) { var d = U(); d.tp = d.tp || {}; var k = t.getAttribute('data-tp'), o = d.tp[k] = d.tp[k] || {}; if (t.checked) o[t.getAttribute('data-i')] = true; else delete o[t.getAttribute('data-i')]; save();
+      var art = t.closest('.tp-step'); if (art) art.classList.toggle('done', t.checked); var all = document.querySelectorAll('input[data-tp]'), n = 0; all.forEach(function (x) { if (x.checked) n++; }); var pg = document.getElementById('tp-prog'); if (pg) pg.textContent = n + ' / ' + all.length + ' étapes faites'; } });
   document.addEventListener('keydown', function (ev) { var t = ev.target; if (ev.key === 'Enter' && t.matches && t.matches('[data-exo-input]')) { var k = t.getAttribute('data-exo-input'); ui(k).val = t.value; checkExo(EXO[k]); rerenderExo(k); } });
   window.addEventListener('hashchange', function () { track(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); });
   window.addEventListener('scroll', function () { scrollMem[location.hash || '#accueil'] = window.scrollY; }, { passive: true });

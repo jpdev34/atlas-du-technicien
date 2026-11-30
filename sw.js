@@ -1,5 +1,5 @@
 /* Version du cache : à changer à chaque publication pour déclencher la mise à jour. */
-const VERSION = 'atlas-1.1.0';
+const VERSION = 'atlas-1.2.0';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './data/contenu.json', './data/parcours.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/qr.png', './fonts/inter-latin.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
